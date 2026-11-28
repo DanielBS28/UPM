@@ -6,6 +6,7 @@ import java.util.List;
 public class EntradaIndividual extends Entrada {
 
 	private final Usuario usuario;
+	private final String dniUsuario;
 	private final double descuento;
 	private final boolean parteDeGrupo;
 
@@ -14,15 +15,34 @@ public class EntradaIndividual extends Entrada {
 	}
 
 	public EntradaIndividual(String identificador, LocalDate fecha, double precioBase, Usuario usuario,
-							 double descuento, boolean parteDeGrupo) {
+			double descuento, boolean parteDeGrupo) {
+		this(identificador, fecha, precioBase, usuario,
+				(usuario != null ? usuario.getDni() : ""), descuento, parteDeGrupo);
+	}
+
+	/**
+	 * Constructor de reconstrucción desde persistencia (permite usuario == null
+	 * en entradas históricas cuyo titular ya fue dado de baja).
+	 */
+	public EntradaIndividual(String identificador, LocalDate fecha, double precioBase, Usuario usuario,
+			String dniUsuario, double descuento, boolean parteDeGrupo) {
 		super(identificador, fecha, precioBase);
 		this.usuario = usuario;
+		this.dniUsuario = dniUsuario;
 		this.descuento = descuento;
 		this.parteDeGrupo = parteDeGrupo;
 	}
 
 	public Usuario getUsuario() {
 		return usuario;
+	}
+
+	public String getDniUsuario() {
+		return dniUsuario;
+	}
+
+	public double getDescuento() {
+		return descuento;
 	}
 
 	@Override
@@ -50,9 +70,15 @@ public class EntradaIndividual extends Entrada {
 
 	@Override
 	public boolean contieneUsuario(Usuario usuarioBuscado) {
-		if (this.usuario == null || usuarioBuscado == null) {
+		if (this.dniUsuario == null || this.dniUsuario.isEmpty() || usuarioBuscado == null) {
 			return false;
 		}
-		return this.usuario.getDni().equalsIgnoreCase(usuarioBuscado.getDni());
+		return this.dniUsuario.equalsIgnoreCase(usuarioBuscado.getDni());
+	}
+
+	@Override
+	public String aLineaPersistencia() {
+		return "INDIVIDUAL;" + getIdentificador() + ";" + getFecha() + ";" + getPrecioBase() + ";"
+				+ descuento + ";" + dniUsuario;
 	}
 }

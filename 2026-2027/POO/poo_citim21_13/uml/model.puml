@@ -41,6 +41,9 @@ class GestorParque {
     + registrarEntrada(Entrada entrada)
     + eliminarEntrada(String identificador)
     + usuarioTieneEntradasActivas(Usuario usuario) : boolean
+    + getAtracciones() : TreeMap<String, Atraccion>
+    + buscarAtraccion(String identificador) : Atraccion
+    + registrarAtraccion(Atraccion atraccion)
 }
 
 
@@ -50,19 +53,16 @@ class GestorParque {
 ' ╚════════════════════════════════════════════════╝
 
 class LecturaComandos {
-    + {static} iniciar(String[] args)
+    ~ {static} ejecutandoPorFichero : boolean
+    ~ {static} teclado : Scanner
+    ~ {static} ficheroTerminal : File
+    ~ {static} lectorBuffer : BufferedReader
+
+    + {static} iniciar(String rutaFichero)
     + {static} finalizarPrograma()
-    - {static} obtenerSiguienteComando()
+    - {static} obtenerSiguienteComando() : String
 }
 
-note left of LecturaComandos
-    Admite dos modos de entrada:
-    - Interactivo
-    - Fichero de comandos
-
-    Delega la interpretacion
-    en GestorComandos.
-end note
 
 
 ' ╔════════════════════════════════════════════════╗
@@ -71,10 +71,11 @@ end note
 
 class GestorComandos {
      + {static} analizarComando(String linea)
+     - {static} mostrarHelp()
+     - {static} buscarUsuarioPorCorreo(String correo) : Usuario
      - {static} crearUsuario(String[] campos)
      - {static} eliminarUsuario(String[] campos)
      - {static} modificarUsuario(String[] campos)
-     - {static} buscarUsuarioPorCorreo(String correo)
      - {static} modificarFechaSistema(String[] partes)
      - {static} modificarPrecioSistema(String[] partes)
      - {static} crearGrupo(String[] partes)
@@ -85,6 +86,11 @@ class GestorComandos {
      - {static} eliminarEntradaIndividual(String[] partes)
      - {static} crearEntradaGrupo(String[] partes)
      - {static} eliminarEntradaGrupo(String[] partes)
+     - {static} crearAtraccion(String[] partes)
+     - {static} accederAtraccion(String[] partes)
+     - {static} salirAtraccion(String[] partes)
+     - {static} listarAtraccion(String[] partes)
+     - {static} mostrarEstadoAtraccion(String[] partes)
 }
 
 
@@ -120,6 +126,41 @@ enum ComandoApp {
 
 
 ' ╔════════════════════════════════════════════════╗
+' ║ATRACCION - MODELO DE DATOS                     ║
+' ╚════════════════════════════════════════════════╝
+
+class Atraccion {
+    - identificador : String {readOnly}
+    - nombre : String
+    - capacidadMaxima : int {readOnly}
+
+    + Atraccion(String identificador, String nombre, int capacidadMaxima)
+    + getIdentificador() : String
+    + getNombre() : String
+    + setNombre(String nombre)
+    + getCapacidadMaxima() : int
+    + getOcupantes() : TreeMap<String, Usuario>
+    + getNumeroOcupantes() : int
+    + getPlazasDisponibles() : int
+    + hayCapacidad(int numeroPersonas) : boolean
+    + contieneOcupante(Usuario usuario) : boolean
+    + contieneAlgunOcupante(List<Usuario> usuarios) : boolean
+    + entrarUsuarios(List<Usuario> usuarios) : boolean
+    + salirUsuario(String correo) : boolean
+    + getCorreosOcupantes() : List<String>
+    + obtenerEstado() : String
+}
+
+note right of Atraccion::identificador
+    Identificador inmutable.
+    Se utiliza como clave
+    del TreeMap en GestorParque.
+    Sus ocupantes no se persisten.
+end note
+
+
+
+' ╔════════════════════════════════════════════════╗
 ' ║ENTRADAS - JERARQUIA DE HERENCIA                ║
 ' ╚════════════════════════════════════════════════╝
 
@@ -145,6 +186,7 @@ abstract class Entrada {
     + getEntradasGestionadas() : List<Entrada>
     + {abstract} getUsuarios() : List<Usuario>
     + {abstract} contieneUsuario(Usuario usuario) : boolean
+    + {abstract} aLineaPersistencia() : String
 }
 
 note right of Entrada::identificador
@@ -154,21 +196,27 @@ note right of Entrada::identificador
 end note
 
 class EntradaIndividual {
+    - dniUsuario : String {readOnly}
     - descuento : double {readOnly}
     - parteDeGrupo : boolean {readOnly}
 
     + EntradaIndividual(String identificador, LocalDate fecha, double precioBase, Usuario usuario)
     + EntradaIndividual(String identificador, LocalDate fecha, double precioBase, Usuario usuario, double descuento, boolean parteDeGrupo)
+    + EntradaIndividual(String identificador, LocalDate fecha, double precioBase, Usuario usuario, String dniUsuario, double descuento, boolean parteDeGrupo)
     + getUsuario() : Usuario
+    + getDniUsuario() : String
+    + getDescuento() : double
     + esEntradaIndividual() : boolean
     + esParteDeGrupo() : boolean
     + getPrecio() : double
     + getUsuarios() : List<Usuario>
     + contieneUsuario(Usuario usuarioBuscado) : boolean
+    + aLineaPersistencia() : String
 }
 
 class EntradaGrupo {
     + EntradaGrupo(String identificador, LocalDate fecha, double precioBase, Grupo grupo)
+    + EntradaGrupo(String identificador, LocalDate fecha, double precioBase, Grupo grupo, List<EntradaIndividual> entradasIndividuales)
     + getGrupo() : Grupo
     + getEntradasIndividuales() : List<EntradaIndividual>
     + esEntradaGrupo() : boolean
@@ -179,6 +227,7 @@ class EntradaGrupo {
     + getPrecio() : double
     + getUsuarios() : List<Usuario>
     + contieneUsuario(Usuario usuarioBuscado) : boolean
+    + aLineaPersistencia() : String
 }
 
 note right of EntradaGrupo
@@ -251,23 +300,43 @@ end note
 ' ╚════════════════════════════════════════════════╝
 
 class Persistencia {
-    ~ {static} rutaFicheroPersistencia : String
-    ~ {static} ficheroPersistencia : Path
+    - {static} NOMBRE_FICHERO_USUARIOS : String {readOnly}
+    - {static} NOMBRE_FICHERO_GRUPOS : String {readOnly}
+    - {static} NOMBRE_FICHERO_ENTRADAS : String {readOnly}
+    - {static} NOMBRE_FICHERO_ATRACCIONES : String {readOnly}
+    - {static} modoTemporal : boolean
+    - {static} directorioBase : Path
+    - {static} ficheroUsuarios : Path
+    - {static} ficheroGrupos : Path
+    - {static} ficheroEntradas : Path
+    - {static} ficheroAtracciones : Path
 
     + {static} inicializar()
-    + {static} lecturaPersistencia()
+    + {static} inicializar(boolean modoFly)
+    - {static} crearDirectorioTemporal() : Path
+    - {static} crearFicheroSiNoExiste(Path fichero)
+    + {static} limpiarDirectorioTemporal()
+    - {static} lecturaUsuarios()
+    - {static} lecturaGrupos()
+    - {static} lecturaEntradas()
+    - {static} lecturaAtracciones()
+    + {static} escribirPersistencia()
+    + {static} guardarGrupos()
+    + {static} guardarEntradas()
+    + {static} guardarAtracciones()
+    - {static} escribirContenido(Path fichero, String contenido)
+    + {static} listarUsuariosTreeMap()
+    + {static} listarUsuariosFichero()
     + {static} altaUsuarios(Usuario u)
     + {static} bajaUsuarios(Usuario u)
     + {static} modificarUsuario()
-    + {static} escribirPersistencia()
-    + {static} listarUsuariosTreeMap()
-    + {static} listarUsuariosFichero()
 }
 
-note right of Persistencia::USUARIOS
-    Almacenamiento en memoria (TreeMap).
-    Clave: DNI
-    Valor: objeto Usuario
+note right of Persistencia
+    Gestiona los ficheros de texto:
+    persistencia.txt, grupos.txt,
+    entradas.txt y atracciones.txt.
+
 end note
 
 
@@ -298,13 +367,11 @@ Entrada <|-- EntradaGrupo
 ' ╚════════════════════════════════════════════════╝
 
 App ..> LecturaComandos : inicia >
-App ..> Persistencia : inicializa >
+App ..> Persistencia : inicializa y limpia >
 App ..> GestorParque : inicializa >
 
 LecturaComandos ..> GestorComandos : delega >
 
-GestorComandos ..> ComandoApp : clasifica mediante >
-GestorComandos ..> CampoUsuario : utiliza >
 GestorComandos ..> Persistencia : solicita operaciones >
 GestorComandos ..> Usuario : gestiona >
 GestorComandos ..> GestorParque : actualiza estado >
@@ -312,6 +379,14 @@ GestorComandos ..> Grupo : gestiona >
 GestorComandos ..> Entrada : gestiona >
 GestorComandos ..> EntradaIndividual : crea >
 GestorComandos ..> EntradaGrupo : crea >
+GestorComandos ..> Atraccion : gestiona >
+
+Persistencia ..> GestorParque : carga y guarda estado >
+Persistencia ..> Grupo : reconstruye y guarda >
+Persistencia ..> Entrada : serializa >
+Persistencia ..> EntradaIndividual : reconstruye >
+Persistencia ..> EntradaGrupo : reconstruye >
+Persistencia ..> Atraccion : reconstruye y guarda >
 
 
 ' ╔════════════════════════════════════════════════╗
@@ -321,8 +396,10 @@ GestorComandos ..> EntradaGrupo : crea >
 Persistencia "1\n-almacen" --> "0..*\n-usuarios" Usuario : almacena >
 GestorParque "1" *--> "0..*\n-grupos" Grupo : gestiona >
 GestorParque "1" *--> "0..*\n-entradas" Entrada : gestiona >
+GestorParque "1" *--> "0..*\n-atracciones" Atraccion : gestiona >
 Grupo "0..*" o--> "0..*\n-miembros" Usuario : agrupa >
-EntradaIndividual "0..*" --> "1\n-usuario" Usuario : asociada a >
+Atraccion "0..*" o--> "0..*\n-ocupantes" Usuario : contiene >
+EntradaIndividual "0..*" --> "0..1\n-usuario" Usuario : asociada a >
 EntradaGrupo "0..1" *--> "1..*\n-entradasIndividuales" EntradaIndividual : compuesta por >
 EntradaGrupo "0..*" --> "0..1\n-grupo" Grupo : asociada a >
 

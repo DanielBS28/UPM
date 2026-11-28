@@ -67,10 +67,6 @@ public abstract class Entrada {
 		// Por defecto no hace nada; EntradaGrupo sobrescribe este comportamiento
 	}
 
-	/**
-	 * Devuelve todas las entradas que se registran o eliminan juntas en el gestor.
-	 * En una entrada individual es ella misma; en una de grupo incluye sus entradas hijas.
-	 */
 	public List<Entrada> getEntradasGestionadas() {
 		return List.of(this);
 	}
@@ -78,4 +74,6 @@ public abstract class Entrada {
 	public abstract List<Usuario> getUsuarios();
 
 	public abstract boolean contieneUsuario(Usuario usuario);
+
+	public abstract String aLineaPersistencia();
 }

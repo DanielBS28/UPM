@@ -9,64 +9,73 @@ import java.util.Scanner;
 
 public class LecturaComandos {
 
-    static boolean ejecutandoPorFichero = true;
-    static Scanner teclado = new Scanner(System.in);
-    static File ficheroTerminal = null;
-    static BufferedReader lectorBuffer = null;
+	static boolean ejecutandoPorFichero = false;
+	static Scanner teclado = new Scanner(System.in);
+	static File ficheroTerminal = null;
+	static BufferedReader lectorBuffer = null;
 
-    public static void iniciar(String[] args) {
+	public static void iniciar(String rutaFichero) {
 
-        if (args.length == 0) {
-            ejecutandoPorFichero = false;
-        } else {
-            ficheroTerminal = new File(args[0]);
-            try {
-                lectorBuffer = new BufferedReader(new FileReader(ficheroTerminal));
-            } catch (FileNotFoundException e) {
-            	System.out.println("Error: no se ha encontrado el fichero " + args[0]);
-            	finalizarPrograma();
-            	return;
-            }
-        }
+		if (rutaFichero == null) {
+			ejecutandoPorFichero = false;
+		} else {
+			ejecutandoPorFichero = true;
+			ficheroTerminal = new File(rutaFichero);
+			try {
+				lectorBuffer = new BufferedReader(new FileReader(ficheroTerminal));
+			} catch (FileNotFoundException e) {
+				System.out.println("Error: no se ha encontrado el fichero " + rutaFichero);
+				finalizarPrograma();
+				return;
+			}
+		}
 
-        System.out.println("""
-     ╔══════════════════════════════════════════════════════╗
-					║         Parque de atracciones - CITIM21_13           ║
-					╚══════════════════════════════════════════════════════╝
-        		""");
-        String comandoActual = "";
+		System.out.println("""
+				╔══════════════════════════════════════════════════════╗
+				║         Parque de atracciones - CITIM21_13           ║
+				╚══════════════════════════════════════════════════════╝
+				""");
+		String comandoActual = "";
 
-        try {
-            while ((comandoActual = obtenerSiguienteComando()) != null && !comandoActual.trim().equalsIgnoreCase("exit")) {
-            	//Analizamos el comando actual
-                GestorComandos.analizarComando(comandoActual);
-            }
-        } catch (IOException e) {
-            System.err.println("Error de lectura: " + e.getMessage());
-            comandoActual = "exit";
+		try {
+			while ((comandoActual = obtenerSiguienteComando()) != null
+					&& !comandoActual.trim().equalsIgnoreCase("exit")) {
+				GestorComandos.analizarComando(comandoActual);
+			}
+		} catch (IOException e) {
+			System.err.println("Error de lectura: " + e.getMessage());
+		} finally {
+			if (lectorBuffer != null) {
+				try {
+					lectorBuffer.close();
+				} catch (IOException e) {
+					System.err.println("Error al cerrar el fichero de comandos: " + e.getMessage());
+				}
+				lectorBuffer = null;
+			}
+		}
 
-        }
+		finalizarPrograma();
+	}
 
-      finalizarPrograma();
-        
-    }
-
-   public  static void finalizarPrograma() {
-
-    	try {
-            System.out.println("Saliendo de la aplicación...");
+	public static void finalizarPrograma() {
+		try {
+			System.out.println("Saliendo de la aplicación...");
 			Thread.sleep(2000);
-			 System.out.println("Se cerró la aplicación con exito");
+			System.out.println("Se cerró la aplicación con éxito");
 		} catch (InterruptedException e) {
 			System.out.println("Hubo un error en la pausa");
 		}
 	}
 
 	private static String obtenerSiguienteComando() throws IOException {
-        if (ejecutandoPorFichero) {
-            return lectorBuffer.readLine();
-        } else {
-            return teclado.nextLine();
-        }
-    }
+		if (ejecutandoPorFichero) {
+			return lectorBuffer.readLine();
+		} else {
+			if (!teclado.hasNextLine()) {
+				return null;
+			}
+			return teclado.nextLine();
+		}
+	}
 }

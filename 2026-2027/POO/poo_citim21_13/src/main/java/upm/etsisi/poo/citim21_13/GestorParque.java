@@ -12,12 +12,14 @@ public class GestorParque {
 
 	private TreeMap<String, Grupo> grupos;
 	private TreeMap<String, Entrada> entradas;
+	private TreeMap<String, Atraccion> atracciones;
 
 	private GestorParque() {
 		this.fechaActual = LocalDate.now();
 		this.precioActual = 40.00;
 		this.grupos = new TreeMap<>();
 		this.entradas = new TreeMap<>();
+		this.atracciones = new TreeMap<>();
 	}
 
 	public static GestorParque getInstancia() {
@@ -130,4 +132,22 @@ public class GestorParque {
 		}
 		return false;
 	}
+
+
+	// Para atracciones
+
+	public TreeMap<String, Atraccion> getAtracciones() {
+		return atracciones;
+	}
+
+	public Atraccion buscarAtraccion(String identificador) {
+		return atracciones.get(identificador);
+	}
+
+	public void registrarAtraccion(Atraccion atraccion) {
+		atracciones.put(atraccion.getIdentificador(), atraccion);
+	}
+
+
+
 }
