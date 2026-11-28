@@ -1,2 +1,1 @@
-G01;Grupo Activo;00000002W
-G02;Grupo Sin Entradas;
+G01;Familia Garcia;
